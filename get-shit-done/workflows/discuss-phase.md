@@ -173,6 +173,11 @@ Exit workflow.
 - Discussion is fully interactive (questions, gray area selection — same as default mode)
 - After discussion completes, auto-advance to plan-phase → execute-phase (same as `--auto`)
 - This is the middle ground: user controls the discuss decisions, then plan+execute run autonomously
+
+**Advisor mode** — If `--advisor` is present in ARGUMENTS:
+- Force-enable advisor mode regardless of whether USER-PROFILE.md exists
+- When USER-PROFILE.md is absent, uses `standard` calibration tier (no profile to read)
+- Combinable with other flags (e.g., `--advisor --chain`)
 </step>
 
 <step name="check_blocking_antipatterns" priority="first">
@@ -429,11 +434,11 @@ Analyze the phase to identify gray areas worth discussing. **Use both `prior_dec
 
 Check if advisor mode should activate:
 
-1. Check for USER-PROFILE.md:
+1. Check for `--advisor` flag or USER-PROFILE.md:
    ```bash
    PROFILE_PATH="$HOME/.claude/get-shit-done/USER-PROFILE.md"
    ```
-   ADVISOR_MODE = file exists at PROFILE_PATH → true, otherwise → false
+   ADVISOR_MODE = `--advisor` flag in ARGUMENTS → true, OR file exists at PROFILE_PATH → true, otherwise → false
 
 2. If ADVISOR_MODE is true, resolve vendor_philosophy calibration tier:
    - Priority 1: Read config.json > preferences.vendor_philosophy (project-level override)
@@ -551,7 +556,13 @@ After user selects gray areas in present_gray_areas, spawn parallel research age
 
 1. Display brief status: "Researching {N} areas..."
 
-2. For EACH user-selected gray area, spawn a Task() in parallel:
+2. **Skill discovery** — Before spawning agents, scan for installed skills that may contain domain-relevant references:
+   ```bash
+   SKILL_DIRS=$(ls -d $HOME/.claude/skills/*/SKILL.md $HOME/.claude/plugins/cache/*/*/skills/*/SKILL.md 2>/dev/null | head -50)
+   ```
+   For each SKILL.md found, read its `name` and `description` from frontmatter. Build a compact list of `{name}: {description} → {path}` entries. This list is passed to each advisor agent as `<installed_skills>` so they can read relevant skill references during research.
+
+3. For EACH user-selected gray area, spawn a Task() in parallel:
 
    Task(
      prompt="First, read @~/.claude/agents/gsd-advisor-researcher.md for your role and instructions.
@@ -560,6 +571,7 @@ After user selects gray areas in present_gray_areas, spawn parallel research age
      <phase_context>{phase_goal and description from ROADMAP.md}</phase_context>
      <project_context>{project name and brief description from PROJECT.md}</project_context>
      <calibration_tier>{resolved calibration tier: full_maturity | standard | minimal_decisive}</calibration_tier>
+     <installed_skills>{compact skill list from step 2, or empty if none found}</installed_skills>
 
      Research this gray area and return a structured comparison table with rationale.
      ${AGENT_SKILLS_ADVISOR}",
