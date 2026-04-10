@@ -32,7 +32,9 @@ describe('#1736: local Claude install populates .claude/commands/gsd/', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    // Best-effort cleanup — on Windows, the directory may be briefly locked
+    // (EBUSY/EPERM) after chdir + install. The OS cleans up os.tmpdir() anyway.
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
   });
 
   test('local install creates .claude/commands/gsd/ directory', (t) => {

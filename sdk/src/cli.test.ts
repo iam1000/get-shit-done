@@ -100,8 +100,10 @@ describe('parseCliArgs', () => {
     expect(result.maxBudget).toBe(15);
   });
 
-  it('throws on unknown options (strict mode)', () => {
-    expect(() => parseCliArgs(['--unknown-flag'])).toThrow();
+  it('allows unknown options to pass through for subcommands', () => {
+    // strict:false lets subcommand-specific flags like --pick pass through
+    const result = parseCliArgs(['query', 'generate-slug', '--pick', 'slug']);
+    expect(result.command).toBe('query');
   });
 
   // ─── Init command parsing ──────────────────────────────────────────────
@@ -151,6 +153,29 @@ describe('parseCliArgs', () => {
     expect(result.command).toBe('run');
     expect(result.initInput).toBeUndefined();
     expect(result.prompt).toBe('build auth');
+  });
+
+  // ─── Query command parsing ─────────────────────────────────────────────
+
+  it('parses query command with subcommand', () => {
+    const result = parseCliArgs(['query', 'generate-slug', 'My Phase']);
+
+    expect(result.command).toBe('query');
+    expect(result.prompt).toBe('generate-slug My Phase');
+  });
+
+  it('parses query command with --pick option without throwing', () => {
+    // --pick is handled by main(), not parseCliArgs — strict:false lets it pass through
+    const result = parseCliArgs(['query', 'generate-slug', 'My Phase', '--pick', 'slug']);
+
+    expect(result.command).toBe('query');
+  });
+
+  it('parses query with no subcommand', () => {
+    const result = parseCliArgs(['query']);
+
+    expect(result.command).toBe('query');
+    expect(result.prompt).toBeUndefined();
   });
 
   // ─── Auto command parsing ──────────────────────────────────────────────
@@ -357,5 +382,13 @@ describe('USAGE', () => {
   it('documents --init option', () => {
     expect(USAGE).toContain('--init');
     expect(USAGE).toContain('Bootstrap from a PRD');
+  });
+
+  it('includes query command', () => {
+    expect(USAGE).toContain('query <command>');
+  });
+
+  it('documents --pick option for query', () => {
+    expect(USAGE).toContain('--pick');
   });
 });
